@@ -1,137 +1,277 @@
 package com.interactimuse.spatial.content.leonardo
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.pico.spatial.ui.design.ButtonColors
-import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 
-internal enum class GalleryAtmosphere(val label: String) {
-    RenaissanceDark("暗调聚光"),
-    WarmSandstone("暖沙明廊"),
+// Strict tri-family palette extracted 1:1 from HTML prototype & user specification:
+// Rose Quartz + Bark (#5B4636) + Meadow / Brook Green + frosted white rim glow.
+internal val Bark = Color(0xFF5B4636) // design-style: fixed-figma-color Bark primary ink & wood frame
+internal val BarkMuted = Color(0xCC5B4636) // design-style: fixed-figma-color Bark secondary metadata
+internal val BarkPillIdle = Color(0xAD5B4636) // design-style: fixed-figma-color translucent Bark pill fill
+internal val CreamOnBark = Color(0xFFFFF8EA) // design-style: fixed-figma-color warm cream text on Bark pill
+internal val MeadowGreen = Color(0xFFA9C47F) // design-style: fixed-figma-color HTML --olive Meadow Green CTA
+
+// Rich multi-stop frosted-glass gradient colors (matching html_img_0.jpeg frosted glow!)
+internal val RoseFrostTop = Color(0xE0F4B9CB) // design-style: fixed-figma-color Rose Quartz frosted top
+internal val RoseFrostMid = Color(0xDCE39AB0) // design-style: fixed-figma-color Rose Quartz frosted core
+internal val RoseFrostBottom = Color(0xD8D4879E) // design-style: fixed-figma-color Rose Quartz frosted base
+internal val RoseSoftTop = Color(0xDCF0C1CE) // design-style: fixed-figma-color lower-left warm rose top
+internal val RoseSoftBottom = Color(0xD8D6BEC0) // design-style: fixed-figma-color lower-left warm taupe-rose base
+
+internal val MeadowFrostTop = Color(0xDFD5DF9E) // design-style: fixed-figma-color sunlit Meadow frosted top
+internal val MeadowFrostMid = Color(0xDCBFD194) // design-style: fixed-figma-color Meadow frosted core
+internal val MeadowFrostBottom = Color(0xD8A7BE92) // design-style: fixed-figma-color Brook Green frosted base
+
+internal val BrookFrostTop = Color(0xDFB7CE9E) // design-style: fixed-figma-color Brook Green card top
+internal val BrookFrostBottom = Color(0xDA98B48F) // design-style: fixed-figma-color Brook Green card base
+
+internal val DetailFrostTop = Color(0xE0EDD0DB) // design-style: fixed-figma-color detail card blush frost top
+internal val DetailFrostMid = Color(0xDCE4DAD8) // design-style: fixed-figma-color detail card pearl mist mid
+internal val DetailFrostBottom = Color(0xD8CEC4C2) // design-style: fixed-figma-color detail card warm stone base
+
+internal val DockFrostLeft = Color(0xDCD5C7C3) // design-style: fixed-figma-color dock frosted left
+internal val DockFrostCenter = Color(0xD8C7B2A1) // design-style: fixed-figma-color dock warm painting reflection
+internal val DockFrostRight = Color(0xDCD6CCB8) // design-style: fixed-figma-color dock frosted right
+
+internal val FooterRoseLeft = Color(0xE3E8A4B8) // design-style: fixed-figma-color footer rich Rose Quartz left
+internal val FooterRoseMid = Color(0xDFEDC2CE) // design-style: fixed-figma-color footer soft blush transition
+internal val FooterCreamCenter = Color(0xDCE6E0D4) // design-style: fixed-figma-color footer warm mist center
+internal val FooterMeadowRight = Color(0xE0C4D8A4) // design-style: fixed-figma-color footer Meadow Green right
+internal val FooterMeadowSpot = Color(0x8FA9C47F) // design-style: fixed-figma-color footer inner Meadow glow cloud
+
+internal val RoseRadialCloud = Color(0x70FFE3EC) // design-style: fixed-figma-color frosted rose inner cloud
+internal val MeadowRadialCloud = Color(0x68EFF9CA) // design-style: fixed-figma-color frosted meadow inner cloud
+internal val RoseRimGlow = Color(0x8CFFCEE0) // design-style: fixed-figma-color HTML .pk pink rim glow
+internal val MeadowRimGlow = Color(0x8CE8F8B8) // design-style: fixed-figma-color HTML .yl/.gr green-warm rim glow
+internal val GlassWhiteStroke = Color(0xEBFFFFFF) // design-style: fixed-figma-color crisp 92% white glass rim stroke
+internal val GlassSoftGlow = Color(0x5CFFFFFF) // design-style: fixed-figma-color inner white frosted halo
+internal val GlassSheenTop = Color(0x5EFFFFFF) // design-style: fixed-figma-color specular top glass sheen
+internal val GlassSheenClear = Color(0x08FFFFFF) // design-style: fixed-figma-color specular fade
+
+internal val ChipIdleFill = Color(0x6BFFFFFF) // design-style: fixed-figma-color HTML .chip translucent white
+internal val ChipActiveFill = Color(0xEBFFFFFF) // design-style: fixed-figma-color HTML .chip.on bright frosted white
+internal val HotspotRingIdle = Color(0x5CA9C47F) // design-style: fixed-figma-color HTML .hs Meadow ring fill
+internal val HotspotRingActive = Color(0xB8A9C47F) // design-style: fixed-figma-color active Meadow hotspot ring
+internal val HotspotDotLight = Color(0xFFEAF6D2) // design-style: fixed-figma-color HTML .hs center dot
+
+internal val EntranceEasing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
+
+internal enum class GlassTint {
+    RoseQuartz,
+    RoseWarmSoft,
+    MeadowGlow,
+    BrookGreen,
+    DetailBlushMist,
+    DockWarmFrost,
+    NavCapsuleFrost,
+    FooterDuo,
 }
 
-// Exhibition curator palette extending the original warm paper & terracotta museum identity.
-internal val Paper = Color(0xFFF9EFE2) // design-style: fixed-figma-color existing gallery palette
-internal val PaperElevated = Color(0xFFFDF8F0) // design-style: fixed-figma-color elevated parchment card
-internal val Ink = Color(0xFF213A36) // design-style: fixed-figma-color existing gallery palette
-internal val InkMuted = Color(0xFF536661) // design-style: fixed-figma-color secondary curator copy
-internal val Oxide = Color(0xFF834838) // design-style: fixed-figma-color exhibition titles
-internal val OxideDeep = Color(0xFF5F2F23) // design-style: fixed-figma-color active tab accent
-internal val Gold = Color(0xFFC29045) // design-style: fixed-figma-color gold itinerary from brief
-internal val GoldBright = Color(0xFFE0B46B) // design-style: fixed-figma-color active gold highlight
-internal val GoldSoft = Color(0xFFEDD9B4) // design-style: fixed-figma-color subtle gold badge fill
-internal val Sienna = Color(0xFFE8D6C3) // design-style: fixed-figma-color warm exhibition panels
-internal val SiennaDeep = Color(0xFFD9C0A6) // design-style: fixed-figma-color recessed exhibition tray
-internal val GreenWash = Color(0xFFDAE2D6) // design-style: fixed-figma-color map wash
-internal val DarkPanelBg = Color(0xF21D1A18) // design-style: fixed-figma-color renaissance dark gallery panel
-internal val DarkCardBg = Color(0xFF2B2521) // design-style: fixed-figma-color renaissance dark card surface
-internal val DarkCardElevated = Color(0xFF38302A) // design-style: fixed-figma-color renaissance dark active card
-internal val DarkInk = Color(0xFFF3E9DC) // design-style: fixed-figma-color renaissance dark primary text
-internal val DarkInkMuted = Color(0xFFC4B4A2) // design-style: fixed-figma-color renaissance dark secondary text
-internal val DarkMapWash = Color(0xFF283230) // design-style: fixed-figma-color renaissance dark map sea
-internal val DarkMapLand = Color(0xFF3E372F) // design-style: fixed-figma-color renaissance dark map land
+/**
+ * Staggered progressive reveal wrapper: smoothly fades in, rises gently, and expands from 0.91x -> 1.0x.
+ */
+@Composable
+internal fun ProgressiveRevealBox(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val progress by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 680, easing = EntranceEasing),
+        label = "panelReveal",
+    )
+    Box(
+        modifier = modifier.graphicsLayer {
+            alpha = progress
+            val s = 0.90f + 0.10f * progress
+            scaleX = s
+            scaleY = s
+            translationY = (1f - progress) * 28.dp.toPx()
+        },
+        content = content,
+    )
+}
 
-internal data class CuratorPalette(
-    val panelBg: Color,
-    val cardBg: Color,
-    val cardActiveBg: Color,
-    val canvasBg: Color,
-    val title: Color,
-    val text: Color,
-    val textMuted: Color,
-    val accent: Color,
-    val accentContent: Color,
-    val badgeBg: Color,
-    val badgeText: Color,
-    val mapSea: Color,
-    val mapLand: Color,
-    val buttonBg: Color,
-    val buttonContent: Color,
-)
+/**
+ * Rich multi-layered Glassmorphism surface 1:1 matching the dreamy frosted pastel gradients,
+ * soft colored inner glow, and crisp white light rim stroke of `html_img_0.jpeg`.
+ */
+@Composable
+internal fun GlassCard(
+    tint: GlassTint,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 16.dp,
+    contentPadding: PaddingValues = PaddingValues(18.dp),
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    val baseModifier = modifier
+        .clip(shape)
+        .let { m -> if (onClick != null) m.spatialHoverEffect() else m }
+        .let { m -> if (onClick != null) m.clickable(role = Role.Button, onClick = onClick) else m }
+        .drawWithContent {
+            val cr = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx())
+            val w = size.width.coerceAtLeast(1f)
+            val h = size.height.coerceAtLeast(1f)
 
-internal fun curatorPalette(atmosphere: GalleryAtmosphere): CuratorPalette =
-    when (atmosphere) {
-        GalleryAtmosphere.RenaissanceDark -> CuratorPalette(
-            panelBg = DarkPanelBg,
-            cardBg = DarkCardBg,
-            cardActiveBg = DarkCardElevated,
-            canvasBg = Color(0xFF151312), // design-style: fixed-figma-color dark artwork frame mat
-            title = GoldBright,
-            text = DarkInk,
-            textMuted = DarkInkMuted,
-            accent = Gold,
-            accentContent = Color(0xFF1A1512), // design-style: fixed-figma-color dark text on gold button
-            badgeBg = Color(0xFF473724), // design-style: fixed-figma-color warm bronze badge
-            badgeText = GoldBright,
-            mapSea = DarkMapWash,
-            mapLand = DarkMapLand,
-            buttonBg = DarkCardElevated,
-            buttonContent = DarkInk,
-        )
-        GalleryAtmosphere.WarmSandstone -> CuratorPalette(
-            panelBg = Paper,
-            cardBg = Sienna,
-            cardActiveBg = PaperElevated,
-            canvasBg = SiennaDeep,
-            title = Oxide,
-            text = Ink,
-            textMuted = InkMuted,
-            accent = Oxide,
-            accentContent = PaperElevated,
-            badgeBg = GoldSoft,
-            badgeText = OxideDeep,
-            mapSea = GreenWash,
-            mapLand = Paper,
-            buttonBg = SiennaDeep,
-            buttonContent = Ink,
+            // 1. Primary rich frosted pastel gradient wash
+            val baseBrush = when (tint) {
+                GlassTint.RoseQuartz -> Brush.linearGradient(
+                    listOf(RoseFrostTop, RoseFrostMid, RoseFrostBottom),
+                    start = Offset.Zero,
+                    end = Offset(w, h),
+                )
+                GlassTint.RoseWarmSoft -> Brush.linearGradient(
+                    listOf(RoseSoftTop, RoseSoftBottom),
+                    start = Offset(0f, 0f),
+                    end = Offset(w * 0.8f, h),
+                )
+                GlassTint.MeadowGlow -> Brush.linearGradient(
+                    listOf(MeadowFrostTop, MeadowFrostMid, MeadowFrostBottom),
+                    start = Offset.Zero,
+                    end = Offset(w, h),
+                )
+                GlassTint.BrookGreen -> Brush.linearGradient(
+                    listOf(BrookFrostTop, BrookFrostBottom),
+                    start = Offset.Zero,
+                    end = Offset(w * 0.7f, h),
+                )
+                GlassTint.DetailBlushMist -> Brush.linearGradient(
+                    listOf(DetailFrostTop, DetailFrostMid, DetailFrostBottom),
+                    start = Offset.Zero,
+                    end = Offset(w, h),
+                )
+                GlassTint.DockWarmFrost -> Brush.horizontalGradient(
+                    listOf(DockFrostLeft, DockFrostCenter, DockFrostRight),
+                )
+                GlassTint.NavCapsuleFrost -> Brush.horizontalGradient(
+                    listOf(RoseSoftTop, FooterCreamCenter, MeadowFrostMid),
+                )
+                GlassTint.FooterDuo -> Brush.horizontalGradient(
+                    0.0f to FooterRoseLeft,
+                    0.34f to FooterRoseMid,
+                    0.62f to FooterCreamCenter,
+                    1.0f to FooterMeadowRight,
+                )
+            }
+            drawRoundRect(brush = baseBrush, cornerRadius = cr)
+
+            // 2. Soft radial frosted cloud bloom (creates authentic Glassmorphism depth!)
+            val cloudColor = when (tint) {
+                GlassTint.RoseQuartz, GlassTint.RoseWarmSoft, GlassTint.DetailBlushMist -> RoseRadialCloud
+                GlassTint.MeadowGlow, GlassTint.BrookGreen -> MeadowRadialCloud
+                GlassTint.FooterDuo -> FooterMeadowSpot
+                GlassTint.DockWarmFrost, GlassTint.NavCapsuleFrost -> GlassSoftGlow
+            }
+            val cloudCenter = if (tint == GlassTint.FooterDuo) {
+                Offset(w * 0.82f, h * 0.52f)
+            } else {
+                Offset(w * 0.28f, h * 0.25f)
+            }
+            drawRoundRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(cloudColor, Color.Transparent),
+                    center = cloudCenter,
+                    radius = maxOf(w, h) * 0.68f,
+                ),
+                cornerRadius = cr,
+            )
+
+            // 3. Top-left diagonal frosted glass specular sheen
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(GlassSheenTop, GlassSheenClear),
+                    start = Offset.Zero,
+                    end = Offset(w * 0.55f, h * 0.75f),
+                ),
+                cornerRadius = cr,
+            )
+
+            drawContent()
+
+            // 4. Colored inner luminous rim glow (HTML `--glow`)
+            val rimGlowColor = when (tint) {
+                GlassTint.RoseQuartz, GlassTint.RoseWarmSoft -> RoseRimGlow
+                GlassTint.MeadowGlow, GlassTint.BrookGreen -> MeadowRimGlow
+                else -> GlassSoftGlow
+            }
+            val haloWidth = 6.dp.toPx()
+            drawRoundRect(
+                color = rimGlowColor,
+                topLeft = Offset(haloWidth / 2f, haloWidth / 2f),
+                size = Size((w - haloWidth).coerceAtLeast(0f), (h - haloWidth).coerceAtLeast(0f)),
+                cornerRadius = cr,
+                style = Stroke(width = haloWidth),
+            )
+
+            // 5. Crisp 1.8dp white light rim stroke
+            val strokeWidth = 1.8.dp.toPx()
+            drawRoundRect(
+                color = GlassWhiteStroke,
+                topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
+                size = Size((w - strokeWidth).coerceAtLeast(0f), (h - strokeWidth).coerceAtLeast(0f)),
+                cornerRadius = cr,
+                style = Stroke(width = strokeWidth),
+            )
+        }
+
+    Box(modifier = baseModifier) {
+        Box(
+            modifier = Modifier.padding(contentPadding),
+            content = content,
         )
     }
+}
 
 @Composable
-internal fun primaryActionColors(palette: CuratorPalette): ButtonColors =
-    ButtonDefaults.buttonColors(
-        containerColor = palette.accent,
-        contentColor = palette.accentContent,
-    )
-
-@Composable
-internal fun secondaryActionColors(palette: CuratorPalette): ButtonColors =
-    ButtonDefaults.buttonColors(
-        containerColor = palette.buttonBg,
-        contentColor = palette.buttonContent,
-    )
-
-@Composable
-internal fun SectionHeading(
+internal fun GlassHeading(
     text: String,
-    palette: CuratorPalette,
+    large: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Text(
         text = text,
         modifier = modifier.semantics { heading() },
-        color = palette.title,
-        style = PicoTheme.typography.titleMedium,
+        color = Bark,
+        style = if (large) PicoTheme.typography.headlineSmall else PicoTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -139,66 +279,57 @@ internal fun SectionHeading(
 }
 
 @Composable
-internal fun GalleryText(
+internal fun GlassSubheading(
     text: String,
-    palette: CuratorPalette,
-    emphasis: Boolean = false,
-    muted: Boolean = false,
-    maxLines: Int = Int.MAX_VALUE,
     modifier: Modifier = Modifier,
 ) {
     Text(
         text = text,
         modifier = modifier,
-        color = if (muted) palette.textMuted else palette.text,
-        style = if (emphasis) PicoTheme.typography.titleSmall else PicoTheme.typography.bodyMedium,
-        fontWeight = if (emphasis) FontWeight.SemiBold else FontWeight.Normal,
-        maxLines = maxLines,
+        color = BarkMuted,
+        style = PicoTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Medium,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
 @Composable
-internal fun CuratorBadge(
+internal fun GlassBody(
     text: String,
-    palette: CuratorPalette,
+    maxLines: Int = 5,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(palette.badgeBg)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) {
-        Text(
-            text = text,
-            color = palette.badgeText,
-            style = PicoTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    Text(
+        text = text,
+        modifier = modifier,
+        color = Bark,
+        style = PicoTheme.typography.bodyLarge,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
+/**
+ * Translucent Bark / Meadow Green capsule button with enlarged readable typography.
+ */
 @Composable
-internal fun CuratorTabChip(
+internal fun GlassPillButton(
     label: String,
-    isSelected: Boolean,
-    palette: CuratorPalette,
+    active: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bg = if (isSelected) palette.accent else palette.buttonBg
-    val fg = if (isSelected) palette.accentContent else palette.buttonContent
+    val bg = if (active) MeadowGreen else BarkPillIdle
+    val fg = if (active) Bark else CreamOnBark
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CircleShape)
             .spatialHoverEffect()
+            .semantics { selected = active }
+            .clickable(role = Role.Button, onClick = onClick)
             .background(bg)
-            .semantics { selected = isSelected }
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 15.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -206,7 +337,50 @@ internal fun CuratorTabChip(
             text = label,
             color = fg,
             style = PicoTheme.typography.bodyMedium,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Frosted white capsule list chip with larger readable typography.
+ */
+@Composable
+internal fun GlassFrostChip(
+    prefix: String? = null,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .spatialHoverEffect()
+            .semantics { selected = active }
+            .clickable(role = Role.Button, onClick = onClick)
+            .background(if (active) ChipActiveFill else ChipIdleFill)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (prefix != null) {
+            Text(
+                text = prefix,
+                color = BarkMuted,
+                style = PicoTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+        Text(
+            text = label,
+            color = Bark,
+            style = PicoTheme.typography.bodyLarge,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
